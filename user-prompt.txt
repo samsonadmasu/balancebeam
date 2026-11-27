@@ -1,0 +1,3 @@
+=Rebalance my portfolio with this instruction:
+
+{{ $json["How would you like you to rebalance the portfolio "] }}

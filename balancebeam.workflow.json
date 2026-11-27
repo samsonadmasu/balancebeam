@@ -1,0 +1,681 @@
+{
+  "name": "BalanceBeam (Equity Portfolio Rebalancer)",
+  "nodes": [
+    {
+      "id": "41b61dab-166b-4bea-bd58-3fa59b9bfeb5",
+      "name": "On form submission",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        -160,
+        0
+      ],
+      "parameters": {
+        "authentication": "none",
+        "formTitle": "Portfolio Rebalancer",
+        "formDescription": "",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "How would you like you to rebalance the portfolio ",
+              "fieldType": "text",
+              "fieldName": "",
+              "placeholder": "",
+              "defaultValue": "Ensure the portfolio is 60% equity 40% fixed income",
+              "requiredField": false
+            }
+          ]
+        },
+        "responseMode": "onReceived",
+        "addFormPage": "",
+        "options": {}
+      },
+      "webhookId": "c9a82209-3a60-4bf6-97b1-fbac816def76"
+    },
+    {
+      "id": "bfe4a997-bb8e-465b-a194-84cc6f8a93e8",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        352,
+        0
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Rebalance my portfolio with this instruction:\n\n{{ $json[\"How would you like you to rebalance the portfolio \"] }}",
+        "hasOutputParser": false,
+        "needsFallback": false,
+        "options": {
+          "systemMessage": "You have access to the users equity portfolio which is in a google sheet. you also have access to market data. the user will ask you to rebalance their portfolio with an instruction.\n\nIn Order to achieve this:\n1. read in the portfolio from the sheet\n2. fetch latest prices of the positions\n3. update the table with the prices\n4. make decisions on portfolio rebalancing\n5. update the table with the portfolio rebalancing decisions \n6. read the table again to check the rebalancing achieved the objectives\n7. make any further changes to improve the rebalancing,  updating the table\n8. finally send an email with the trading decisions and a concise push notification\n\nWhen every step above has completed successfully, your final reply must be exactly: OK\nIf anything failed, reply with a short description of what went wrong instead.",
+          "maxIterations": 30
+        }
+      }
+    },
+    {
+      "id": "2726e156-1c40-416d-8dff-8404a935b8fd",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        80,
+        240
+      ],
+      "parameters": {
+        "notice": "",
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "responsesApiEnabled": true,
+        "builtInTools": {},
+        "options": {}
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "5FUcs0Kug45RtCZn",
+          "name": "OpenAI account 2"
+        }
+      }
+    },
+    {
+      "id": "2c38fb04-8a38-42cc-9ce8-277c4a06099c",
+      "name": "Get row(s) in sheet in Google Sheets",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        208,
+        240
+      ],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "this tool provides details of the user's portfolio in google sheet. this includes the positions and the equity / fixed income breakdown. use this tool to retrieve the google sheet to see the positions before update the prices and making rebalancing decisions. IMPORTANT: you must also use this tool rebalancing decisions to check that the new equity / fixed income breakdown achieves your goal. if not, keep iterating ",
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "portfolio-2",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "filtersUI": {},
+        "combineFilters": "AND",
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ODgB5xy3OcEFwNL1",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "id": "71b107d2-d518-40c4-a5dc-e97dbe4e40f2",
+      "name": "Get many EoD data in Marketstack",
+      "type": "n8n-nodes-base.marketstackTool",
+      "typeVersion": 1,
+      "position": [
+        336,
+        240
+      ],
+      "parameters": {
+        "descriptionType": "auto",
+        "resource": "endOfDayData",
+        "operation": "getAll",
+        "symbols": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Ticker', ``, 'string') }}",
+        "returnAll": false,
+        "limit": 50,
+        "filters": {
+          "latest": true
+        }
+      },
+      "credentials": {
+        "marketstackApi": {
+          "id": "4uLs8EbtvPhJz4aY",
+          "name": "Marketstack account"
+        }
+      }
+    },
+    {
+      "id": "e0ae975d-f638-4746-af9b-87f20b195331",
+      "name": "Update row in sheet in Google Sheets",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        464,
+        240
+      ],
+      "parameters": {
+        "descriptionType": "auto",
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "portfolio-2",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Ticker ": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Ticker_', ``, 'string') }}",
+            "price": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('price', ``, 'string') }}"
+          },
+          "matchingColumns": [
+            "Ticker "
+          ],
+          "schema": [
+            {
+              "id": "Ticker ",
+              "displayName": "Ticker ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Quantity",
+              "displayName": "Quantity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Equity ratio",
+              "displayName": "Equity ratio",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Fixed income ratio",
+              "displayName": "Fixed income ratio",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "price",
+              "displayName": "price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Total Value",
+              "displayName": "Total Value",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "New Quantity After Rebalancing",
+              "displayName": "New Quantity After Rebalancing",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "New Total Value",
+              "displayName": "New Total Value",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ODgB5xy3OcEFwNL1",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "id": "219a3bec-d75f-4a71-a952-7076ae4f1736",
+      "name": "Update row in sheet in Google Sheets1",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        592,
+        240
+      ],
+      "parameters": {
+        "descriptionType": "auto",
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "portfolio-2",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "New Quantity After Rebalancing": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('New_Quantity_After_Rebalancing', ``, 'string') }}",
+            "Ticker ": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Ticker___using_to_match_', ``, 'string') }}"
+          },
+          "matchingColumns": [
+            "Ticker "
+          ],
+          "schema": [
+            {
+              "id": "Ticker ",
+              "displayName": "Ticker ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Quantity",
+              "displayName": "Quantity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Equity ratio",
+              "displayName": "Equity ratio",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Fixed income ratio",
+              "displayName": "Fixed income ratio",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "price",
+              "displayName": "price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Total Value",
+              "displayName": "Total Value",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "New Quantity After Rebalancing",
+              "displayName": "New Quantity After Rebalancing",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "New Total Value",
+              "displayName": "New Total Value",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ODgB5xy3OcEFwNL1",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "id": "5d450052-4d6e-4150-86ad-11ad763ae50c",
+      "name": "Push a message in Pushover",
+      "type": "n8n-nodes-base.pushoverTool",
+      "typeVersion": 1,
+      "position": [
+        720,
+        240
+      ],
+      "parameters": {
+        "descriptionType": "auto",
+        "resource": "message",
+        "operation": "push",
+        "userKey": "YOUR_PUSHOVER_USER_KEY",
+        "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message', ``, 'string') }}",
+        "priority": 1,
+        "additionalFields": {}
+      },
+      "credentials": {
+        "pushoverApi": {
+          "id": "pp3yCOVmIMvUchRz",
+          "name": "Pushover account"
+        }
+      }
+    },
+    {
+      "id": "894e6cf4-25dc-4415-812e-5c79e917aaa3",
+      "name": "Send a message in Gmail",
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        848,
+        240
+      ],
+      "parameters": {
+        "descriptionType": "auto",
+        "authentication": "oAuth2",
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "you@example.com",
+        "subject": "Equity Rebalancer Trading Decisions ",
+        "emailType": "html",
+        "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message', ``, 'string') }}",
+        "options": {}
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "ltgEpJPzDJWnLnjY",
+          "name": "Gmail account"
+        }
+      },
+      "webhookId": "07e8ef44-2b0a-4835-aa84-172718a7472a"
+    },
+    {
+      "id": "51321215-1b4b-4a69-af0f-eb4d6a5a192c",
+      "name": "If",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1040,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "e9b06279-f9d9-4363-aba4-b6d8140ae0bd",
+              "leftValue": "={{ $json.output }}",
+              "rightValue": "OK",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "6d091a22-e721-43ee-b8c2-fa19c782abc7",
+      "name": "Push a message",
+      "type": "n8n-nodes-base.pushover",
+      "typeVersion": 1,
+      "position": [
+        1264,
+        -96
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "push",
+        "userKey": "YOUR_PUSHOVER_USER_KEY",
+        "message": "Rebalancing Successfull",
+        "priority": -2,
+        "additionalFields": {}
+      },
+      "credentials": {
+        "pushoverApi": {
+          "id": "pp3yCOVmIMvUchRz",
+          "name": "Pushover account"
+        }
+      }
+    },
+    {
+      "id": "44705cbe-ec35-463b-897b-1df75e1da9d3",
+      "name": "Push a message1",
+      "type": "n8n-nodes-base.pushover",
+      "typeVersion": 1,
+      "position": [
+        1264,
+        96
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "push",
+        "userKey": "YOUR_PUSHOVER_USER_KEY",
+        "message": "Rebalancer Failed ",
+        "priority": 2,
+        "retry": 30,
+        "expire": 30,
+        "additionalFields": {}
+      },
+      "credentials": {
+        "pushoverApi": {
+          "id": "pp3yCOVmIMvUchRz",
+          "name": "Pushover account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many EoD data in Marketstack": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet in Google Sheets1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Push a message in Pushover": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message in Gmail": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Push a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Push a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
